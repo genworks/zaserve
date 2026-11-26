@@ -2517,37 +2517,9 @@ by keyword symbols and not by strings"
 
 	  (if* (and believe-it (> length 0))
 	     then ;; we know the length
-		  (prog1 (read-declared-body
+		  (read-declared-body
 			   req length (request-socket req)
 			   (wserver-read-request-body-timeout *wserver*))
-	    
-		    ;; netscape (at least) is buggy in that it sends a
-		    ;; crlf after the body.  We have to eat that crlf.
-		    ;; We could check which browser is calling us but
-		    ;; it's not clear what is the set of buggy
-		    ;; browsers.  Not after a body turned away part way:
-		    ;; the rest of it is still there, and unread-char of
-		    ;; a body byte fails on a zacl socket.
-		    (let ((ch (if* (getf (request-reply-plist req) 'body-refused)
-				 then nil
-				 else (read-char-no-hang
-				       (request-socket req)
-				       nil nil))))
-		      (if* (eq ch #\return)
-			 then		; now look for linefeed
-			      (setq ch (read-char-no-hang 
-					(request-socket req)
-					nil nil))
-			      ;; nil when the LF has not come yet: nothing
-			      ;; to put back (Genworks, 2026-11-17, Ruling 284)
-			      (if* (eq ch #\linefeed)
-				 thenret 
-			       elseif ch
-				 then (unread-char 
-				       ch (request-socket req)))
-		       elseif ch
-			 then (unread-char ch (request-socket
-					       req)))))
 	   elseif (and believe-it (eql length 0))
 	     then ""
 	   elseif (equalp "chunked" (header-slot-value req
@@ -2687,25 +2659,7 @@ by keyword symbols and not by strings"
 		  (funcall function buffer 0)
 			  
 	    
-		  ;; netscape (at least) is buggy in that it sends a
-		  ;; crlf after the body.  We have to eat that crlf.
-		  ;; We could check which browser is calling us but
-		  ;; it's not clear what is the set of buggy browsers
-		  (let ((ch (read-char-no-hang
-			     (request-socket req)
-			     nil nil)))
-		    (if* (eq ch #\return)
-		       then ; now look for linefeed
-			    (setq ch (read-char-no-hang 
-				      (request-socket req)
-				      nil nil))
-			    (if* (eq ch #\linefeed)
-			       thenret 
-			       else (unread-char 
-				     ch (request-socket req)))
-		     elseif ch
-		       then (unread-char ch (request-socket
-					     req))))
+
 	   elseif (equalp "chunked" (header-slot-value req
 						       :transfer-encoding))
 	     then ;; chunked body
