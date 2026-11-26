@@ -254,7 +254,7 @@ default here as for the limit, is no budget.")
 
 (defun read-declared-body-as-it-arrives (req length)
   ;; what the built-in's read of a declared length does -- the :octets
-  ;; format, 100 Continue, a stray CRLF after the body eaten -- but the
+  ;; format, 100 Continue -- but nothing past the body (2026-11-26), and the
   ;; string starts at 64K, grows fourfold as the bytes arrive, and goes to
   ;; the whole LENGTH once an eighth of it has come, so what is held follows
   ;; what the client has sent, not what it declared.  Few steps, because
@@ -273,7 +273,7 @@ default here as for the limit, is no budget.")
            (when (and (member (request-method req) '(:put :post :patch))
                       (request-has-continue-expectation req))
              (send-100-continue req))
-           (prog1 (with-timeout-local ((wserver-read-request-body-timeout *wserver*) nil)
+           (with-timeout-local ((wserver-read-request-body-timeout *wserver*) nil)
                     (let ((ans (make-string (min length 65536)))
                           (got 0))
                       (loop
@@ -291,16 +291,7 @@ default here as for the limit, is no budget.")
                         (let ((this (read-sequence ans sock :start got :end (length ans)
                                                             :partial-fill t)))
                           (when (<= this got) (return nil))
-                          (setq got this)))))
-             ;; not after a body turned away part way: the rest of it
-             ;; is still there, for the drain
-             (let ((ch (unless (getf (request-reply-plist req) 'body-refused)
-                         (read-char-no-hang sock nil nil))))
-               (cond ((eql ch #\return)
-                      (let ((next (read-char-no-hang sock nil nil)))
-                        (when (and next (not (eql next #\linefeed)))
-                          (unread-char next sock))))
-                     (ch (unread-char ch sock))))))
+                          (setq got this))))))
       (setf (stream-external-format sock) original-ef))))
 
 (excl:def-fwrapper limit-request-body (req)
