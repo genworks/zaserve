@@ -1146,10 +1146,18 @@ headers")
       (if* use-socket then (force-output sock))
   
       ; always send a Host header, required for http/1.1 and a good idea
-      ; for http/1.0
+      ; for http/1.0.  But if the caller supplied a Host header in
+      ; `headers', it is written below with the other headers and we
+      ; must not emit a second one here -- a request must contain
+      ; exactly one Host header field (RFC 9112 section 3.2 /
+      ; RFC 7230 section 5.4).
       (net.aserve::maybe-accumulate-log 
        (:xmit-client-request-headers "~s")
-       (if*  (not (eql scheme-default-port  port))
+       (if* (find "host" headers
+                  :key #'car
+                  :test #'(lambda (name key) (string-equal name (string key))))
+          thenret ; caller-supplied Host; written with the other headers
+        elseif (not (eql scheme-default-port  port))
           then (net.aserve::format-dif :xmit-client-request-headers
                                        sock "Host: ~a:~a~a" host port crlf)
           else (net.aserve::format-dif :xmit-client-request-headers
